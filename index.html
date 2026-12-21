@@ -42,7 +42,7 @@ nav{display:flex;flex-wrap:wrap;gap:8px}
 h2{font-size:21px;margin:0 0 8px;font-weight:600}h2 b{color:var(--dim);font-weight:400;margin-left:4px}
 ul{list-style:none;margin:0 0 28px;padding:0}
 li{display:flex;align-items:center;gap:6px;background:var(--panel);margin-bottom:4px;padding:8px 8px 8px 14px;border-radius:3px;position:relative;overflow:hidden;min-height:60px}
-.name{flex:1;overflow-wrap:anywhere}.name small{display:block;color:var(--dim);font-size:14px}.name .desc{color:var(--ink);font-size:15px}
+.name{flex:1;overflow-wrap:anywhere}.name small{display:block;color:var(--dim);font-size:14px}.desc{color:var(--dim);display:inline-block}
 .left{font-size:25px;font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}
 .edit{background:none;color:var(--dim);padding:0 10px;font-size:15px}
 li i{pointer-events:none;position:absolute;left:0;bottom:0;height:3px;background:var(--red)}
@@ -106,7 +106,7 @@ const end=q=>q.claimed+q.cd*H;
 const state=(q,n)=>!q.claimed?'ready':!q.cd?'done':end(q)>n?'cool':'ready';
 const list=()=>[...quests].filter(([,q])=>!q.deleted).map(([id,q])=>({id,...q}));
 const hrs=q=>q.cd?+q.cd.toFixed(2)+'h cooldown':'Once a wipe';
-const about=q=>q.desc?`<small class="desc">${esc(q.desc)}</small>`:'';
+const about=q=>q.desc?` <span class="desc">- ${esc(q.desc)}</span>`:'';
 const clock=ms=>{const s=Math.ceil(ms/1e3),p=x=>String(x).padStart(2,'0');return Math.floor(s/3600)+':'+p(Math.floor(s/60)%60)+':'+p(s%60)};
 const when=t=>new Date(t).toLocaleString('en-GB',{weekday:'short',hour:'2-digit',minute:'2-digit'});
 
