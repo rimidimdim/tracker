@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Rust quest tracker</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Roboto+Condensed:wght@400;600;800&display=swap">
+<style>
+:root{color-scheme:dark;--bg:#24211e;--panel:#322e2a;--line:#48423c;--ink:#f1e9e0;--dim:#b9aea3;--red:#ce422b;--ok:#6d8439}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.4 "Roboto Condensed","Arial Narrow",Arial,sans-serif;overflow-x:clip}
+main,header{max-width:1120px;margin:auto;padding-inline:20px}
+button,input{font:inherit;color:inherit}
+button{min-height:44px;padding:0 16px;border:0;border-radius:3px;background:var(--panel);cursor:pointer}
+button:hover{filter:brightness(1.18)}
+button:disabled{opacity:.45;cursor:default;filter:none}
+:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+.go{background:var(--ok);color:#fff;font-weight:600}.hot{background:var(--red);color:#fff;font-weight:600}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+header{display:flex;flex-wrap:wrap;align-items:center;gap:10px;padding-block:28px 20px}
+h1{font-size:36px;line-height:1.05;font-weight:800;margin:0;flex:1 1 260px}
+nav{display:flex;flex-wrap:wrap;gap:8px}
+#alert{display:flex;align-items:center;gap:16px;background:var(--red);color:#fff;padding:12px 16px;border-radius:3px;margin-bottom:20px;font-weight:600}
+#alert span{flex:1}#alert button{background:#0003}
+#status{color:var(--dim);margin:0 0 16px}
+</style>
+<header>
+  <h1>Rust quests</h1>
+  <nav>
+    <button id="sound"></button>
+    <button id="add" disabled>Add quest</button>
+    <button id="wipe" disabled>New wipe</button>
+  </nav>
+</header>
+<style>
+#board{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:32px;align-items:start;padding-bottom:110px}
+h2{font-size:21px;margin:0 0 8px;font-weight:600}h2 b{color:var(--dim);font-weight:400;margin-left:4px}
+ul{list-style:none;margin:0 0 28px;padding:0}
+li{display:flex;align-items:center;gap:6px;background:var(--panel);margin-bottom:4px;padding:8px 8px 8px 14px;border-radius:3px;position:relative;overflow:hidden;min-height:60px}
+.name{flex:1;overflow-wrap:anywhere}.name small{display:block;color:var(--dim);font-size:14px}.name .desc{color:var(--ink);font-size:15px}
+.left{font-size:25px;font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}
+.edit{background:none;color:var(--dim);padding:0 10px;font-size:15px}
+li i{pointer-events:none;position:absolute;left:0;bottom:0;height:3px;background:var(--red)}
+.none{color:var(--dim);margin:0 0 28px}
+li.grow{display:block;padding:10px 8px 8px 14px}.top{display:flex;align-items:center}
+.tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(136px,1fr));gap:6px;margin:8px 6px 6px 0}
+.tiles button{position:relative;overflow:hidden;padding:6px 10px;line-height:1.25}
+.tiles .pick{background:var(--line)}
+.timer{position:relative;overflow:hidden;display:flex;background:var(--bg);border-radius:3px}
+.tiles .timer button{background:none}.timer [data-edit]{flex:1;text-align:left;padding-right:0}.timer [data-edit] span{display:block}
+.edit.undo{color:var(--ink);padding:0 8px}
+.tiles .left{font-size:18px}
+</style>
+<main>
+  <div id="alert" role="alert" hidden><span></span><button id="dismiss">Dismiss</button></div>
+  <p id="status">Loading your timers…</p>
+  <div id="board">
+    <section><h2>Ready <b id="nr"></b></h2><ul id="ready"></ul><p class="none" id="noready" hidden>Nothing ready right now.</p></section>
+    <section><h2>On cooldown <b id="nc"></b></h2><ul id="cool"></ul><p class="none" id="nocool" hidden>No timers running. Press Claimed when you hand a quest in.</p>
+      <div id="donebox" hidden><h2>Done this wipe <b id="nd"></b></h2><ul id="done"></ul></div></section>
+  </div>
+</main>
+<style>
+#toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);display:flex;align-items:center;gap:14px;background:var(--ink);color:#24211e;padding:8px 8px 8px 16px;border-radius:3px;width:max-content;max-width:calc(100vw - 32px)}
+#toast button{background:#24211e;color:var(--ink)}
+dialog{background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:4px;padding:22px;width:min(420px,calc(100vw - 32px))}
+dialog::backdrop{background:#000a}
+label{display:block;margin-bottom:14px}label.row{display:flex;gap:10px;align-items:center;min-height:44px;margin:0}
+label input:not([type=checkbox]){display:block;width:100%;height:44px;margin-top:4px;padding:0 10px;background:var(--panel);border:1px solid var(--line);border-radius:3px}
+[type=checkbox]{width:20px;height:20px;accent-color:var(--ok)}
+.acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}.acts #del{margin-right:auto}
+</style>
+<div id="toast" role="status" hidden><span></span><button id="undo">Undo</button></div>
+<dialog id="dlg" aria-labelledby="dt"><form id="form">
+  <h2 id="dt">Edit quest</h2>
+  <label>Quest<input id="qname" required maxlength="120" autocomplete="off"></label>
+  <label>Description (optional)<input id="qdesc" maxlength="200" autocomplete="off"></label>
+  <label class="row"><input id="qonce" type="checkbox">Once a wipe</label>
+  <label class="row"><input id="qgrow" type="checkbox">Growable (stacked with the others)</label>
+  <label id="lcd">Cooldown in hours<input id="qcd" type="number" min="0.01" max="2000" step="any"></label>
+  <label id="lat">Claimed at (leave empty if it's ready)<input id="qat" type="datetime-local"></label>
+  <div class="acts"><button type="button" id="del">Delete</button><button type="button" id="cancel">Cancel</button><button class="go">Save</button></div>
+</form></dialog>
+<dialog id="wdlg" aria-labelledby="wt"><h2 id="wt">Start a new wipe?</h2><p>This clears every timer and makes all quests ready.</p>
+  <div class="acts"><button id="wno">Cancel</button><button id="wyes" class="hot">Clear all timers</button></div></dialog>
+<script>
+{
+const $=i=>document.getElementById(i), H=36e5;
+// Built-in quests: id, name, cooldown in hours (0 = once a wipe), optional description. Saved changes override these by id.
+const BASE=[
+ ['noob','Kill Count: Noob',0,'Kill 50 NPC'],
+ ['heli2','Kill 2 Patrol Helicopters',11],['heli30','Kill 30 Patrol Helicopters',11],
+ ['metal','Gather 40M metal ore',12],['stone','Gather 100M stone',12],['sulfur','Gather 20M sulfur',12],
+ ['scrap','Loot 10K scrap',23],['crates','Crack open 5 locked crates',23],
+ ...['Yellow berries','Blue berries','Red berries','Green berries','White berries','Pumpkins','Corn','Potatoes','Hemp']
+   .map(n=>['g-'+n.toLowerCase().replace(' ','-'),'Harvest 36K '+n.toLowerCase(),23])];
+const base=()=>new Map(BASE.map(([id,name,cd,desc=''],i)=>[id,{name,cd,desc,claimed:0,order:i,grow:id.startsWith('g-')}]));
+let quests=base(), db=null, live=false, editing=null, undoList=null, picking=false, toastT, last=Date.now(), rung=[];
+const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const end=q=>q.claimed+q.cd*H;
+const state=(q,n)=>!q.claimed?'ready':!q.cd?'done':end(q)>n?'cool':'ready';
+const list=()=>[...quests].filter(([,q])=>!q.deleted).map(([id,q])=>({id,...q}));
+const hrs=q=>q.cd?+q.cd.toFixed(2)+'h cooldown':'Once a wipe';
+const about=q=>q.desc?`<small class="desc">${esc(q.desc)}</small>`:'';
+const clock=ms=>{const s=Math.ceil(ms/1e3),p=x=>String(x).padStart(2,'0');return Math.floor(s/3600)+':'+p(Math.floor(s/60)%60)+':'+p(s%60)};
+const when=t=>new Date(t).toLocaleString('en-GB',{weekday:'short',hour:'2-digit',minute:'2-digit'});
+
+const PRE='Harvest 36K ', short=q=>{const t=q.name.startsWith(PRE)?q.name.slice(PRE.length):q.name;return t[0].toUpperCase()+t.slice(1)};
+// All growables in a column share one card, placed where the first of them would be
+function rows(qs,row,tile,extra=''){
+  const gs=qs.filter(q=>q.grow); if(gs.length<2) return qs.map(row).join('');
+  const info=[gs.every(q=>q.name.startsWith(PRE))&&'36K each',gs.every(q=>q.cd===gs[0].cd)&&hrs(gs[0])].filter(Boolean).join(', ');
+  const card=`<li class="grow"><div class="top"><div class="name">Growables<small>${info}</small></div>${extra}</div><div class="tiles">${gs.map(tile).join('')}</div></li>`;
+  return qs.map(q=>!q.grow?row(q):q===gs[0]?card:'').join('');
+}
+function draw(){
+  const n=Date.now(), g={ready:[],cool:[],done:[]};
+  for(const q of list()) g[state(q,n)].push(q);
+  g.ready.sort((a,b)=>a.order-b.order); g.cool.sort((a,b)=>end(a)-end(b));
+  const off=live?'':' disabled', ed=q=>`<button class="edit" data-edit="${esc(q.id)}" aria-label="Edit ${esc(q.name)}"${off}>Edit</button>`,
+    un=q=>`<button class="edit undo" data-undo="${esc(q.id)}" aria-label="Undo claim: ${esc(q.name)}" title="Undo claim"${off}>Undo</button>`;
+  $('ready').innerHTML=rows(g.ready,q=>`<li><div class="name">${esc(q.name)}${about(q)}<small>${hrs(q)}</small></div>${ed(q)}<button class="go" data-claim="${esc(q.id)}"${off}>Claimed</button></li>`,
+    q=>`<button class="${picking?'pick':'go'}" data-${picking?'edit':'claim'}="${esc(q.id)}" aria-label="${picking?'Edit':'Claimed'} ${esc(q.name)}"${off}>${esc(short(q))}</button>`,
+    `<button class="edit" id="pick"${off}>${picking?'Cancel edit':'Edit'}</button>`);
+  $('cool').innerHTML=rows(g.cool,q=>`<li><div class="name">${esc(q.name)}${about(q)}<small>Ready ${when(end(q))}</small></div><span class="left" data-t="${esc(q.id)}"></span>${un(q)}${ed(q)}<i></i></li>`,
+    q=>`<div class="timer"><button data-edit="${esc(q.id)}" title="Ready ${when(end(q))}. Click to edit."${off}><span>${esc(short(q))}</span><span class="left" data-t="${esc(q.id)}"></span></button>${un(q)}<i></i></div>`);
+  $('done').innerHTML=g.done.map(q=>`<li><div class="name">${esc(q.name)}${about(q)}<small>Claimed ${when(q.claimed)}</small></div>${un(q)}${ed(q)}</li>`).join('');
+  $('nr').textContent=g.ready.length; $('nc').textContent=g.cool.length; $('nd').textContent=g.done.length;
+  $('noready').hidden=g.ready.length>0; $('nocool').hidden=g.cool.length>0; $('donebox').hidden=!g.done.length;
+  $('add').disabled=$('wipe').disabled=!live;
+  times();
+}
+function times(){
+  const n=Date.now();
+  for(const e of document.querySelectorAll('[data-t]')){const q=quests.get(e.dataset.t);
+    e.textContent=clock(Math.max(0,end(q)-n));
+    e.closest('.timer,li').querySelector('i').style.width=Math.min(100,(n-q.claimed)/(q.cd*H)*100)+'%';}
+}
+function tick(){
+  const n=Date.now(), up=live?list().filter(q=>q.claimed&&q.cd&&end(q)>last&&end(q)<=n):[];
+  last=n;
+  if(up.length){rung.push(...up.map(q=>q.name)); $('alert').firstChild.textContent='Ready: '+[...new Set(rung)].join(', '); $('alert').hidden=false; beep(); draw();}
+  else times();
+  document.title=(rung.length?'('+new Set(rung).size+') Ready! ':'')+'Rust quest tracker';
+}
+
+// Sound: browsers allow it only after a click on the page
+let ac=null, on=true; try{on=localStorage.getItem('sound')!=='off'}catch{}
+const label=()=>$('sound').textContent=!on?'Sound off':ac?.state==='running'?'Sound on':'Click to enable sound';
+async function unlock(){try{ac??=new AudioContext(); if(ac.state!=='running') await ac.resume()}catch{} label()}
+function beep(){
+  if(!on||ac?.state!=='running') return;
+  [660,880,1175].forEach((f,i)=>{const o=ac.createOscillator(),v=ac.createGain(),t=ac.currentTime+i*.2;
+    o.frequency.value=f; v.gain.setValueAtTime(.25,t); v.gain.exponentialRampToValueAtTime(.001,t+.45);
+    o.connect(v).connect(ac.destination); o.start(t); o.stop(t+.5);});
+}
+addEventListener('click',e=>{if(e.target.id!=='sound')unlock()},true);
+$('sound').onclick=async()=>{
+  if(on&&ac?.state==='running') on=false; else {on=true; await unlock(); beep()}
+  try{localStorage.setItem('sound',on?'on':'off')}catch{} label();
+};
+
+// Timers are kept in this browser's localStorage, one entry per quest
+const KEY='rust-quests', read=()=>JSON.parse(localStorage.getItem(KEY)||'{}');
+const store={
+  doc:p=>({set:async q=>{const all=read(); all[p.slice(7)]=q; localStorage.setItem(KEY,JSON.stringify(all))}}),
+  collection:()=>({onSnapshot(ok,fail){
+    const send=()=>{try{ok({docs:Object.entries(read()).map(([id,q])=>({id,data:()=>q}))})}catch(e){fail(e)}};
+    addEventListener('storage',e=>{if(e.key===KEY||e.key===null)send()}); send();
+  }})
+};
+// Saving: one document per quest; the screen updates at once and rolls back if saving fails
+async function save(changes){
+  const old=changes.map(([id])=>[id,quests.get(id)]);
+  for(const [id,q] of changes) quests.set(id,q);
+  draw();
+  try{await Promise.all(changes.map(([id,q])=>db.doc('quests/'+id).set(q))); $('status').hidden=true; return true}
+  catch(e){for(const [id,q] of old) q?quests.set(id,q):quests.delete(id); draw(); note("That change wasn't saved. Try again."); return false}
+}
+function note(t){$('status').textContent=t; $('status').hidden=false}
+function toast(t,undo){undoList=undo; $('toast').firstChild.textContent=t; $('toast').hidden=false; clearTimeout(toastT); toastT=setTimeout(()=>$('toast').hidden=true,9000)}
+async function change(changes,msg){const old=changes.map(([id])=>[id,quests.get(id)]); if(await save(changes)) toast(msg,old)}
+$('undo').onclick=()=>{$('toast').hidden=true; if(undoList) save(undoList)};
+$('dismiss').onclick=()=>{rung=[]; $('alert').hidden=true; tick()};
+
+$('board').onclick=e=>{
+  const b=e.target.closest('button'); if(!b) return;
+  if(b.id==='pick'){picking=!picking; return draw()}
+  const c=b.dataset.claim, d=b.dataset.edit;
+  if(c){const q=quests.get(c); rung=rung.filter(n=>n!==q.name); if(rung.length) $('alert').firstChild.textContent='Ready: '+[...new Set(rung)].join(', '); else $('alert').hidden=true;
+    change([[c,{...q,claimed:Date.now()}]],q.name+' claimed')}
+  const u=b.dataset.undo;
+  if(u){const q=quests.get(u); return change([[u,{...q,claimed:0}]],q.name+' is ready again')}
+  if(d){if(picking){picking=false; draw()} edit(d)}
+};
+const local=t=>{const d=new Date(t);return new Date(t-d.getTimezoneOffset()*6e4).toISOString().slice(0,16)};
+let at0='';
+function edit(id){
+  editing=id; const q=id?quests.get(id):{name:'',cd:23,claimed:0}, cooling=q.claimed&&state(q,Date.now())!=='ready';
+  $('dt').textContent=id?'Edit quest':'Add quest'; $('qname').value=q.name; $('qdesc').value=q.desc||''; $('qonce').checked=!q.cd; $('qgrow').checked=!!q.grow; $('qcd').value=q.cd||'';
+  $('qat').value=at0=cooling?local(q.claimed):''; $('qat').max=local(Date.now()); $('del').hidden=!id; once(); $('dlg').showModal();
+}
+function once(){$('lcd').hidden=$('qonce').checked; $('qcd').required=!$('qonce').checked; $('qcd').disabled=$('qonce').checked}
+$('qonce').onchange=once; $('add').onclick=()=>edit(null); $('cancel').onclick=()=>$('dlg').close();
+$('form').onsubmit=e=>{
+  e.preventDefault(); const name=$('qname').value.trim(); if(!name) return;
+  const old=editing?quests.get(editing):null, v=$('qat').value;
+  const claimed=v===at0&&v?old.claimed:v?Math.min(Date.now(),new Date(v).getTime()):0;
+  const order=old?old.order:Math.max(0,...[...quests.values()].map(q=>q.order))+1;
+  $('dlg').close(); save([[editing||'c'+Date.now(),{name,desc:$('qdesc').value.trim(),cd:$('qonce').checked?0:+$('qcd').value,claimed,order,grow:$('qgrow').checked}]]);
+};
+$('del').onclick=()=>{const q=quests.get(editing); $('dlg').close(); change([[editing,{...q,deleted:true}]],q.name+' deleted')};
+$('wipe').onclick=()=>$('wdlg').showModal(); $('wno').onclick=()=>$('wdlg').close();
+$('wyes').onclick=()=>{$('wdlg').close(); rung=[]; $('alert').hidden=true;
+  const c=[...quests].filter(([,q])=>q.claimed).map(([id,q])=>[id,{...q,claimed:0}]); if(c.length) change(c,'All timers cleared')};
+
+draw(); label(); setInterval(tick,1000);
+(async()=>{
+  db=store;
+  db.collection('quests').onSnapshot(s=>{
+    const m=base();
+    for(const d of s.docs){const v=d.data(); m.set(d.id,{name:String(v.name??''),desc:String(v.desc??m.get(d.id)?.desc??''),cd:+v.cd||0,claimed:+v.claimed||0,order:+v.order||0,grow:v.grow??d.id.startsWith('g-'),...(v.deleted?{deleted:true}:{})})}
+    quests=m;
+    if(!s.metadata?.fromCache&&!live){live=true; $('status').hidden=true}
+    draw();
+  },()=>{live=false; draw(); note("This browser is blocking saved data, so timers can't be stored. Allow site data for this page and reload.")});
+})();
+}
+</script>
+</body>
+</html>
