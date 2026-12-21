@@ -149,9 +149,9 @@ function tick(){
   document.title=(rung.length?'('+new Set(rung).size+') Ready! ':'')+'Rust quest tracker';
 }
 
-// Sound: browsers allow it only after a click on the page
-let ac=null, on=true; try{on=localStorage.getItem('sound')!=='off'}catch{}
-const label=()=>$('sound').textContent=!on?'Sound off':ac?.state==='running'?'Sound on':'Click to enable sound';
+// Sound: off until switched on. Browsers play it only after a click anywhere on the page
+let ac=null, on=false; try{on=localStorage.getItem('sound')==='on'}catch{}
+const label=()=>$('sound').textContent=on?'Sound on':'Sound off';
 async function unlock(){try{ac??=new AudioContext(); if(ac.state!=='running') await ac.resume()}catch{} label()}
 function beep(){
   if(!on||ac?.state!=='running') return;
@@ -159,9 +159,9 @@ function beep(){
     o.frequency.value=f; v.gain.setValueAtTime(.25,t); v.gain.exponentialRampToValueAtTime(.001,t+.45);
     o.connect(v).connect(ac.destination); o.start(t); o.stop(t+.5);});
 }
-addEventListener('click',e=>{if(e.target.id!=='sound')unlock()},true);
+addEventListener('click',e=>{if(on&&e.target.id!=='sound')unlock()},true);
 $('sound').onclick=async()=>{
-  if(on&&ac?.state==='running') on=false; else {on=true; await unlock(); beep()}
+  on=!on; if(on){await unlock(); beep()}
   try{localStorage.setItem('sound',on?'on':'off')}catch{} label();
 };
 
