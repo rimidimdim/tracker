@@ -93,7 +93,7 @@ label input:not([type=checkbox]){display:block;width:100%;height:44px;margin-top
 const $=i=>document.getElementById(i), H=36e5;
 // Built-in quests: id, name, cooldown in hours (0 = once a wipe), optional description. Saved changes override these by id.
 const BASE=[
- ['noob','Kill Count: Noob',0,'Kill 50 NPC'],
+ ['noob','Kill Count: Noob',0,'Kill 50 NPC'],['chad','Kill Count: Chad',0,'Kill 200 NPC'],
  ['heli2','Kill 2 Patrol Helicopters',11],['heli30','Kill 30 Patrol Helicopters',11],
  ['metal','Gather 40M metal ore',12],['stone','Gather 100M stone',12],['sulfur','Gather 20M sulfur',12],
  ['scrap','Loot 10K scrap',23],['crates','Crack open 5 locked crates',23],
@@ -224,7 +224,7 @@ draw(); label(); setInterval(tick,1000);
   db=store;
   db.collection('quests').onSnapshot(s=>{
     const m=base();
-    for(const d of s.docs){const v=d.data(); m.set(d.id,{name:String(v.name??''),desc:String(v.desc??m.get(d.id)?.desc??''),cd:+v.cd||0,claimed:+v.claimed||0,order:+v.order||0,grow:v.grow??d.id.startsWith('g-'),...(v.deleted?{deleted:true}:{})})}
+    for(const d of s.docs){const v=d.data(); m.set(d.id,{name:String(v.name??''),desc:String(v.desc??m.get(d.id)?.desc??''),cd:+v.cd||0,claimed:+v.claimed||0,order:m.get(d.id)?.order??(+v.order||0),grow:v.grow??d.id.startsWith('g-'),...(v.deleted?{deleted:true}:{})})}
     quests=m;
     if(!s.metadata?.fromCache&&!live){live=true; $('status').hidden=true}
     draw();
