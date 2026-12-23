@@ -96,10 +96,12 @@ const BASE=[
  ['noob','Kill Count: Noob',0,'Kill 50 NPC'],['chad','Kill Count: Chad',0,'Kill 200 NPC'],
  ['heli2','Kill 2 Patrol Helicopters',11],['heli30','Kill 30 Patrol Helicopters',11],
  ['metal','Gather 40M metal ore',12],['stone','Gather 100M stone',12],['sulfur','Gather 20M sulfur',12],
- ['wood50','Gather 50M wood',12],['wood1b','Gather 1B wood',12],
+ ['wood1b','Gather 1B wood',12],
  ['scrap','Loot 10K scrap',23],['crates','Crack open 5 locked crates',23],
  ...['Yellow berries','Blue berries','Red berries','Green berries','White berries','Pumpkins','Corn','Potatoes','Hemp']
    .map(n=>['g-'+n.toLowerCase().replace(' ','-'),'Harvest 36K '+n.toLowerCase(),23])];
+// Built-in quests that were removed: hide any timer a browser saved for them
+const GONE=new Set(['wood50']);
 const base=()=>new Map(BASE.map(([id,name,cd,desc=''],i)=>[id,{name,cd,desc,claimed:0,order:i,grow:id.startsWith('g-')}]));
 let quests=base(), db=null, live=false, editing=null, undoList=null, picking=false, toastT, last=Date.now(), rung=[];
 const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
@@ -225,7 +227,7 @@ draw(); label(); setInterval(tick,1000);
   db=store;
   db.collection('quests').onSnapshot(s=>{
     const m=base();
-    for(const d of s.docs){const v=d.data(); m.set(d.id,{name:String(v.name??''),desc:String(v.desc??m.get(d.id)?.desc??''),cd:+v.cd||0,claimed:+v.claimed||0,order:m.get(d.id)?.order??(+v.order||0),grow:v.grow??d.id.startsWith('g-'),...(v.deleted?{deleted:true}:{})})}
+    for(const d of s.docs){if(GONE.has(d.id)) continue; const v=d.data(); m.set(d.id,{name:String(v.name??''),desc:String(v.desc??m.get(d.id)?.desc??''),cd:+v.cd||0,claimed:+v.claimed||0,order:m.get(d.id)?.order??(+v.order||0),grow:v.grow??d.id.startsWith('g-'),...(v.deleted?{deleted:true}:{})})}
     quests=m;
     if(!s.metadata?.fromCache&&!live){live=true; $('status').hidden=true}
     draw();
